@@ -1,0 +1,45 @@
+name: benchsane field test
+# Field test of benchsane (github.com/RyanJHamby/benchsane) as a drop-in for this project's
+# github-action-benchmark step. Fork-only; nothing here runs upstream.
+on:
+  workflow_dispatch:
+    inputs:
+      aa:
+        description: run the base against itself (A/A)
+        type: boolean
+        default: false
+      base:
+        description: baseline ref
+        default: origin/dev
+  pull_request:
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y cmake ninja-build pkg-config portaudio19-dev libsndfile1-dev librtmidi-dev
+      - id: bs
+        uses: RyanJHamby/benchsane@main
+        with:
+          tool: googlecpp
+          output-file-path: bench-results.json
+          run: ./build-bench/bin/yse_benchmarks --benchmark_repetitions=3 --benchmark_report_aggregates_only=true --benchmark_out=bench-results.json --benchmark_out_format=json > /dev/null
+          setup: cmake --preset bench && cmake --build --preset bench
+          base: ${{ inputs.base || github.event.pull_request.base.sha }}
+          aa: ${{ inputs.aa || false }}
+          max-minutes: 120
+          fail-on-alert: true
+      - if: always()
+        name: Print the report into the log
+        env:
+          REPORT: ${{ steps.bs.outputs.report }}
+          JSON: ${{ steps.bs.outputs.json }}
+        run: |
+          cat "$REPORT" || true
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('ELAPSED', d['elapsed_seconds'], 'BLOCKS', d['design']['blocks'], 'COUNTS', d['counts'])" "$JSON" || true
