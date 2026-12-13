@@ -60,7 +60,12 @@ void runBufferOp(benchmark::State& state, Op op) {
 
 // ── Scalar RHS ────────────────────────────────────────────────────────────
 
-static void BM_BufferAddScalar(benchmark::State& s) { runScalarOp(s, [](auto& d){ d += 0.001f; }); }
+static void BM_BufferAddScalar(benchmark::State& s) {
+    runScalarOp(s, [](auto& d){
+        d += 0.001f;
+        d *= 1.0f;  // field test: planted slowdown (a second pass over the buffer)
+    });
+}
 static void BM_BufferSubScalar(benchmark::State& s) { runScalarOp(s, [](auto& d){ d -= 0.001f; }); }
 static void BM_BufferMulScalar(benchmark::State& s) { runScalarOp(s, [](auto& d){ d *= 0.999f; }); }
 static void BM_BufferDivScalar(benchmark::State& s) { runScalarOp(s, [](auto& d){ d /= 1.001f; }); }
